@@ -1,0 +1,15 @@
+.DS_Store
+*.log
+*.tmp
+*.zip
+.env
+.env.*
+*.pem
+*.key
+*.local
+*.json
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+screenshots/

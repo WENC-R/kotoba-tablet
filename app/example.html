@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>词岛日语 · 游戏平板接入示例</title>
+  <link rel="icon" href="assets/cat.svg">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse at 60% 10%,#344568,#152038 60%,#0d162a);color:#eaf1ff;display:grid;place-items:center;align-content:center;gap:14px;font:15px/1.6 system-ui,sans-serif}
+    header,main,footer{width:min(97vw,1090px)}
+    header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px}
+    header b{font-size:18px}button{font:inherit;font-weight:600;cursor:pointer;background:#367dee;color:white;border:0;padding:11px 26px;border-radius:13px}
+    header button{background:#ffffff18;color:#f1f5ff;padding:6px 15px}
+    main{border-radius:34px;background:#0b1222;border:2px solid #536376;box-shadow:0 25px 90px #070d184f;padding:14px;height:min(78vh,748px);height:min(78dvh,748px);position:relative}
+    #tablet{border-radius:21px;overflow:hidden;height:100%}
+    #idle{position:absolute;inset:14px;background:#182741;border-radius:21px;text-align:center;align-content:center}
+    img{width:85px}h1{font-size:28px;margin:12px auto 23px}
+    footer{font-size:14px;color:#c5d5ef}
+    @media(max-width:600px){main{padding:5px;border-radius:23px}header b{font-size:15px}header button,footer{font-size:12px}}
+  </style>
+</head>
+<body>
+  <header><b>游戏平板 · 接入示例</b><button id="leave">收起平板</button></header>
+  <main>
+    <div id="tablet"></div>
+    <div id="idle" hidden><img src="assets/cat.svg" alt=""><h1>词岛日语</h1><button id="open">打开平板</button></div>
+  </main>
+  <footer><span id="status" role="status">正在载入</span><span id="total"></span></footer>
+  <script src="kotoba.js"></script>
+  <script>
+    // The sample game owns the save and awards first-clear badges once per player.
+    const key='sample.player1.japanese.community';
+    const statusText=document.getElementById('status'),total=document.getElementById('total');
+    const idle=document.getElementById('idle'),leave=document.getElementById('leave');
+    let tablet;
+    function store(state){
+      try{localStorage.setItem(key,JSON.stringify(state))}
+      catch{statusText.textContent='浏览器无法保存进度，请在平板设置中导出备份'}
+    }
+    function closeTablet(){
+      const state=tablet?.destroy();
+      if(state)store(state);
+      tablet=null;idle.hidden=false;leave.hidden=true;
+      statusText.textContent=state?'已收起 · 进度保存在当前浏览器':'已关闭';
+    }
+    function showTotal(){
+      const rewards=JSON.parse(localStorage.getItem(key+'.rewards')||'[]');
+      total.textContent='首通徽章　'+rewards.length;
+    }
+    function openTablet(){
+      if(tablet)return;
+      if(location.protocol==='file:'){
+        statusText.textContent='接入示例需要本地服务。可运行 start.py 或直接打开 index.html 练习';
+        return;
+      }
+      const state=JSON.parse(localStorage.getItem(key)||'null');
+      idle.hidden=true;leave.hidden=false;
+      tablet=KotobaTablet.mount('#tablet',{
+        player:'player1', storage:'host',state,
+        onReady(progress){
+          showTotal();
+          statusText.textContent='已连接 · 学过 '+progress.reduce((n,x)=>n+x.learned,0)+' 词';
+        },
+        onSave:store,
+        onAnswer(e){statusText.textContent=e.correct?'答对了 · '+e.combo+' 连击':'已标记，稍后重练'},
+        onComplete(e){
+          const rewards=new Set(JSON.parse(localStorage.getItem(key+'.rewards')||'[]'));
+          if(e.firstClear&&e.rewardKey)rewards.add(e.rewardKey);
+          localStorage.setItem(key+'.rewards',JSON.stringify([...rewards]));
+          statusText.textContent='本轮正确率 '+e.score+'%';showTotal();
+        },
+        onClose:closeTablet,
+        onError(err){statusText.textContent=err.message}
+      });
+    }
+    leave.onclick=closeTablet;
+    document.getElementById('open').onclick=openTablet;
+    openTablet();
+  </script>
+</body></html>
